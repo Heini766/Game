@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "domrender": "https://hedotdesign.co.za/domrender1.2"
+  },
+  "type": "module"
+}
