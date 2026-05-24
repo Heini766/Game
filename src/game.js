@@ -9,25 +9,67 @@ constructor() {
 
     this.size = [500, 500]
     this.display = home.make('svg', {id: 'display', class: 'display', viewBox: `0 0 ${this.size[0]} ${this.size[1]}`})
+    this.timeDisplay = home.make('div', {id: 'timerContainer', class: 'timer-container'})
+    .add(home.make('h2', {id: 'time', class: 'time'}).content('0.00'))
+    .add(home.make('h2', {id: 'timerUnits', class: 'timer-units'}).content('s'))
+    this.collectionCounter = home.make('text', {id: 'collectionCounter', class: 'collection-counter', style: `transform: translate(0px, ${this.size[1]}px)`})
     this.hero = new Hero()
     this.start('mainSection')
-
-    this.#spawnOrb()
 }
 
 start(container) {
+    const { home, domrender } = document
+    const { createTimer, utils, animate } = anime
+
+    this.completedTime = false
+    this.collectionCounter.content('0')
+    
+    this.timeDisplay.place(container)
     this.display.place(container)
+    this.collectionCounter.place('display')
     this.hero.spawn()
+
+    this.#spawnOrb()
+
+    this.timer = createTimer({
+        duration: 30000,
+        onUpdate: timer => { 
+        this.time = utils.roundPad(timer.currentTime/1000, 1)
+        home.get('time').content(`${this.time}`)
+        }
+    })
+    this.timer.then(() => {
+        if (!this.completedTime) this.completedTime = 30.0
+        home.get('time').content(`${this.completedTime}`)
+        this.hero.deSpawn()
+
+        domrender.request('resetBtn').then(btn => {
+            btn[0].place('mainSection')
+            btn[0].node.disabled = true
+            utils.set('#resetBtn', {opacity: 0})
+            animate('#resetBtn', {
+                delay: 1000, opacity: 1, duration: 3000, ease: 'linear'
+            }).then(() => btn[0].node.disabled = false)
+        })
+    })
 }
 
 #spawnOrb() {
+    if (this.completedTime) return
+    
+    const { home } = document
+    const { utils } = anime
+    
     const newOrb = new Orb()
     this.#orbSpawnCount ++
     const id = `orb_${this.#orbSpawnCount}`
     this.orbs.set(id, newOrb)
     newOrb.spawn().then(orb => {
-        this.hero.collectOrb(orb)
         orb.deSpawn()
+        if (this.hero.collectOrb(orb)) {
+            this.completedTime = this.time
+            this.timer.complete()
+        }
     }).catch(orb => {
         orb.deSpawn()
     })
@@ -99,16 +141,19 @@ spawn() {
 
 deSpawn() {
     this.node.remove('display')
+    this.orbCollection = new Map()
     document.body.removeEventListener('keydown', this.#moveFunc)
 }
 
 collectOrb(orb) {
+    const { home } = document
     const { animate } = anime
     const [body] = Array.from(this.node.childElements.values())
     
     this.collectCount ++
     this.orbCollection.set(`Orb_${this.collectCount}`, orb)
-    if (this.orbCollection.size === 10) console.log(`Win!`)
+    home.get('collectionCounter').content(`${this.orbCollection.size}`)
+    if (this.orbCollection.size === 10) return true
     if (this.scaleAni && !this.scaleAni.completed) return
     this.scaleAni = animate(body.node, {
         scale: .8, alternate: true, loop: 1, duration: 100, ease: 'inOutSine'
