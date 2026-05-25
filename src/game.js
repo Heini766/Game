@@ -135,6 +135,10 @@ _moves = {
 }
 
 spawn() {
+    const { game } = document
+    
+    this.ani.x(game.size[0]/2)
+    this.ani.y(game.size[1]/2)
     this.node.place('display')
     document.body.addEventListener('keydown', this.#moveFunc)
 }
